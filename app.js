@@ -109,7 +109,11 @@ async function refresh(){
    const changed=JSON.stringify([catalog,nextPlayers,nextEvents])!==JSON.stringify([prizes,players,events]);
    const wasReady=ready;prizes=catalog;players=nextPlayers;events=nextEvents;ready=true;setStatus(demo?'Chế độ demo':'Đã kết nối Supabase',!demo);
    const current=me();
-   if(oldPrize&&current?.prize_id!==oldPrize&&!busy&&!powerBusy){
+   if(oldMe&&!current&&!busy&&!powerBusy){
+     for(const id of ['win-dialog','action-dialog','action-result'])if($(id).open)$(id).close();
+     $('toast').hidden=true;resetStage();hint('Nhập tên và nhấn quay quà.');
+   }
+   if(oldPrize&&current&&current.prize_id!==oldPrize&&!busy&&!powerBusy){
      showToast('Quà của bạn đã thay đổi thành '+gift(current.prize_id).name+'!');
      if($('win-dialog').open&&viewedId===current.id){paintWin();fireworks(gift(current.prize_id).is_special)}
    }
@@ -154,7 +158,7 @@ function renderHistory(){
  }
 }
 function resetStage(){
- $('stage').classList.remove('rolling');$('gift-box').classList.remove('hidden');$('rolling-image').classList.add('hidden');$('progress').hidden=true;$('bar').style.width='0';$('stage-title').textContent='Hộp quà bí mật';$('stage-text').textContent='Cơ hội nhận thêm quyền năng đặc biệt!';
+ $('stage').classList.remove('rolling');$('gift-box').classList.remove('hidden');$('rolling-image').classList.add('hidden');$('progress').hidden=true;$('bar').style.width='0';$('stage-title').textContent='Hộp quà bí mật';$('stage-text').textContent='Nhập tên để mở món quà của bạn.';
 }
 async function animate(drawPromise){
  const start=performance.now(),duration=reduced?500:3100;
@@ -181,7 +185,7 @@ $('draw-form').addEventListener('submit',async event=>{
 $('switch-player').addEventListener('click',()=>{activeId=null;save('active',null);resetStage();render();$('player-name').value='';$('player-name').focus();hint('Nhập tên người khác hoặc tên đã quay trên thiết bị này.')});
 $('replay-my').addEventListener('click',()=>{const m=me();if(m)showWin(m)});
 function paintWin(){
- const row=players.find(p=>p.id===viewedId);if(!row)return;const p=gift(row.prize_id);
+ const row=players.find(p=>p.id===viewedId);if(!row){if($('win-dialog').open)$('win-dialog').close();return}const p=gift(row.prize_id);
  $('win-dialog').classList.toggle('jackpot',!!p.is_special);$('win-title').textContent=p.is_special?'Trúng quà đặc biệt!':row.power?'Quà + quyền năng!':'Chúc mừng!';
  $('win-kicker').textContent=p.is_special?'★  JACKPOT  ★':'✦  SECRET GIFT  ✦';$('winner-name').textContent=row.player_name;$('winner-prize').textContent=p.name;setPicture($('win-image'),p);$('win-jackpot').hidden=!p.is_special;fillPower('win',row);
  $('win-use').hidden=row.id!==me()?.id||!row.power||!!row.power_used_at;$('win-use').disabled=powerBusy||!ready;

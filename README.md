@@ -1,4 +1,4 @@
-# Secret Gift Party v3
+# Secret Gift Party v3.1
 
 Web game Giáng sinh cho 30 người, mỗi người một món quà. HTML/CSS/JavaScript thuần, dùng Supabase để lưu quà, người chơi, quyền năng và lịch sử.
 
@@ -9,18 +9,9 @@ Web game Giáng sinh cho 30 người, mỗi người một món quà. HTML/CSS/J
 - Phiên bản 3 dùng bảng game mới, độc lập với phiên bản 2. Dữ liệu cũ được bảo toàn; dùng cùng URL web phiên bản 3 cho tất cả người chơi.
 - Muốn thử mà không ghi dữ liệu thật: thêm `?demo=1` vào URL. Demo dùng danh mục thật nhưng lưu lượt quay và thao tác tại trình duyệt.
 
-## Luật chơi
-- 30 món vật lý riêng biệt, mỗi người quay 1 lần theo tên.
-- Jackpot: lì xì bí ẩn (giá trị do ban tổ chức chuẩn bị).
-- Có đúng 12 quyền năng ngẫu nhiên trên 30 người: 4 đổi quà, 3 quay lại cho bản thân, 3 quay lại cho người khác, 2 đổi bí mật.
-- Mỗi quyền năng chỉ dùng 1 lần; quyền năng thuộc về người chơi, không chuyển khi đổi quà.
-- Đổi quà: chọn người đã nhận quà, đổi hai món hiện tại.
-- Quay lại: ưu tiên nhận quà chưa được sở hữu. Khi mọi món đã có chủ, đổi ngẫu nhiên với người khác; không tạo bản sao hoặc tốn thêm quà.
-- Đổi bí mật: đổi ngẫu nhiên với người đã nhận quà.
-- Jackpot có thể đổi chủ; người sở hữu hiện tại nhận thông báo đặc biệt.
-- Kết quả tự đồng bộ và trang Lịch sử lưu quà trước/sau cùng người thực hiện.
-- Người chơi dùng quyền năng tại thiết bị/trình duyệt đã nhận quà: quyền được xác thực bằng mã ngẫu nhiên lưu cục bộ; tên một mình không thể dùng quyền của người khác. Không xóa dữ liệu trình duyệt trong khi chơi.
-- Người chơi khác có thể bấm tên bất kỳ ai để xem lại kết quả, nhưng không được kích hoạt quyền thay họ.
+## Chơi
+- Nhập tên và quay quà. Mọi hướng dẫn cần thiết sẽ xuất hiện theo tình huống trong game.
+- Dùng trình duyệt ban đầu để xem và thao tác với kết quả của mình.
 
 ## Supabase
 `game_schema.sql` là schema hoàn chỉnh (chạy một lần nếu chuyển sang project trống). Production hiện tại đã được khởi tạo.
