@@ -1,131 +1,231 @@
 'use strict';
-const PRIZES = [
- [1,'Lon nước ngọt','🥤'],[2,'Gói snack','🍟'],[3,'Quả táo','🍎'],[4,'Móc khóa','🔑'],
- [5,'Đôi tất Noel','🧦'],[6,'Gói mì','🍜'],[7,'Thanh chocolate','🍫'],[8,'Cây bút','🖊️'],
- [9,'Hộp sữa','🥛'],[10,'Gói rong biển','🌿'],[11,'Hộp kẹo bạc hà','🍬'],[12,'Gương mini','🪞'],
- [13,'Gói khăn giấy','🧻'],[14,'Cục xà phòng','🧼'],[15,'Gói hạt hướng dương','🌻'],[16,'Cây sen đá mini','🪴'],
- [17,'Miếng dán giữ nhiệt','🌡️'],[18,'Túi thơm','💐'],[19,'Vịt cao su mini','🐤'],[20,'Kẹo mút','🍭'],
- [21,'Hộp đất nặn','🎨'],[22,'Bộ sticker','⭐'],[23,'Gói cà phê','☕'],[24,'Quả trứng gà','🥚'],
- [25,'Củ khoai lang','🍠'],[26,'Cuộn giấy vệ sinh','🧻'],[27,'Khẩu trang hình thú','😷'],[28,'Dây buộc tóc','🎀'],
- [29,'Nến thơm mini','🕯️'],[30,'Phong bao lì xì','🧧']
-].map(([id,name,emoji])=>({id,name,emoji}));
 const config=window.GIFT_CONFIG||{};
-const live=!!(config.url&&config.key)&&!new URLSearchParams(location.search).has('demo');
-const STORAGE='secret-gift-2026-demo-winners-v1';
-const PENDING='secret-gift-2026-pending-v1';
+const prefix=config.prefix||'secret_gift_game';
+const demo=new URLSearchParams(location.search).has('demo');
+const namespace='secret-gift-party-v3:'+prefix+(demo?':demo':':live');
 const $=id=>document.getElementById(id);
-let winners=[],busy=false,ready=false,photoReady=false,extraPhotoReady=false,updateToken=0;
-let currentWin=null,replaying=false,replayFocus=null,fireworksRun=0;
+const POWERS={
+  swap:{name:'Quyền đổi quà',icon:'🔄',desc:'Chọn một người đã nhận quà để đổi hai món cho nhau.',target:true},
+  reroll_self:{name:'Quay lại cho bản thân',icon:'🎲',desc:'Nhận một món ngẫu nhiên khác. Nếu mọi quà đã được mở, đổi với một người ngẫu nhiên.',target:false},
+  reroll_other:{name:'Quay lại cho người khác',icon:'🎯',desc:'Chọn một người để thay quà của họ bằng một món ngẫu nhiên khác.',target:true},
+  surprise_swap:{name:'Đổi quà bí mật',icon:'🌀',desc:'Đổi món quà của bạn với một người ngẫu nhiên đã trúng.',target:false}
+};
+const EVENT_NAMES={draw:'Mở quà',swap:'Đổi quà',reroll_self:'Quay lại cho mình',reroll_other:'Quay lại cho người khác',surprise_swap:'Đổi bí mật'};
+const powerFor=code=>POWERS[code]||null;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const gift=id=>PRIZES.find(p=>p.id===Number(id))||{id:0,name:'Quà bất ngờ',emoji:'🎁'};
-const normalize=s=>String(s).trim().replace(/\s+/g,' ');
-const same=(a,b)=>normalize(a).toLocaleLowerCase('vi')===normalize(b).toLocaleLowerCase('vi');
-const getDemo=()=>{try{const result=JSON.parse(localStorage.getItem(STORAGE)||'[]');return Array.isArray(result)?result:[]}catch{return []}};
-const sortRows=rows=>[...rows].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+const normalize=s=>String(s??'').trim().replace(/\s+/g,' ');
+const comparable=s=>normalize(s).toLocaleLowerCase('vi');
+const now=()=>new Date().toISOString();
 const formatTime=ts=>new Intl.DateTimeFormat('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',timeZone:'Asia/Ho_Chi_Minh'}).format(new Date(ts));
-function setStatus(label,connected){$('connection-label').textContent=label;$('status-dot').classList.toggle('live',connected)}
-function hint(msg,error=false){$('hint').textContent=msg;$('hint').classList.toggle('error',error)}
-function setPicture(el,p){
- el.replaceChildren();const span=document.createElement('span');span.textContent=p.emoji;el.append(span);
- const extra=p.id>20,hasPhoto=p.id>0&&(extra?extraPhotoReady:photoReady);
- el.classList.toggle('photo',hasPhoto);el.classList.toggle('photo-extra',hasPhoto&&extra);
- if(p.id>0){const n=extra?p.id-21:p.id-1;
-   el.style.backgroundPosition=extra?((n%5)*25+'% '+Math.floor(n/5)*100+'%'):((n%4)*100/3+'% '+Math.floor(n/4)*25+'%');
- }else el.style.backgroundPosition='';
- el.setAttribute('title',p.name);
-}
-function onPhotoLoaded(){render();if($('win-dialog').open&&currentWin)setPicture($('win-image'),gift(currentWin.prize_id));}
-const img=new Image();img.onload=()=>{photoReady=true;onPhotoLoaded()};img.src='gifts.png';
-const extraImg=new Image();extraImg.onload=()=>{extraPhotoReady=true;onPhotoLoaded()};extraImg.src='gifts-extra.webp';
-function picture(p){const el=document.createElement('div');el.className='gift-image';setPicture(el,p);return el}
-function el(tag,cls,text){const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node}
-function render(){
- const count=winners.length,remaining=Math.max(0,PRIZES.length-count);
- $('winner-count').textContent=count;
- $('metric-winners').textContent=count;
- $('draw-button').disabled=busy||!ready||remaining===0;$('player-name').disabled=busy||remaining===0;
- const list=$('winner-list');list.replaceChildren();
- if(!count){const box=el('div','empty-winners');box.append(el('div','empty-icon','✧'),el('b','','Chưa có người trúng quà'),el('p','','Bạn có thể là người đầu tiên!'));list.append(box)}
- for(const row of winners){
-   const p=gift(row.prize_id),item=el('button','winner-row'),info=el('div','winner-info');item.type='button';item.disabled=busy;item.setAttribute('aria-label','Xem lại kết quả của '+row.player_name);item.dataset.replayId=row.request_id;item.addEventListener('click',()=>showWin(row,true,item));info.append(el('b','',row.player_name),el('small','',p.name));item.append(picture(p),info,el('time','win-time',formatTime(row.created_at).split(' ')[0]),el('span','replay-icon','↗'));list.append(item)
+const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n};
+const random=(list)=>list?.length?list[crypto.getRandomValues(new Uint32Array(1))[0]%list.length]:null;
+const token=()=>[...crypto.getRandomValues(new Uint8Array(32))].map(n=>n.toString(16).padStart(2,'0')).join('');
+function load(key,fallback){try{const data=localStorage.getItem(namespace+':'+key);return data===null?fallback:JSON.parse(data)}catch{return fallback}}
+function save(key,value){localStorage.setItem(namespace+':'+key,JSON.stringify(value))}
+let sessions=load('sessions',[]);if(!Array.isArray(sessions))sessions=[];
+let activeId=load('active',null),players=[],prizes=[],events=[],ready=false,busy=false,powerBusy=false,updateSeq=0,viewedId=null,fireworksSeq=0,photoReady=false,extraReady=false;
+let pendingAction=load('pending-action',null);
+const gift=id=>prizes.find(p=>Number(p.id)===Number(id))||{id:Number(id),name:'Quà bất ngờ',emoji:'🎁',is_special:false};
+const ownedSession=()=>sessions.find(s=>s.id===activeId);
+const me=()=>players.find(p=>p.id===activeId&&ownedSession());
+const sortedPlayers=rows=>[...rows].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)||a.id.localeCompare(b.id));
+const sortedEvents=rows=>[...rows].sort((a,b)=>Number(b.id)-Number(a.id));
+const delay=t=>new Promise(r=>setTimeout(r,t));
+const activePrizes=()=>prizes.filter(p=>p.is_active);
+function setPicture(node,p){
+ node.replaceChildren(el('span','',p.emoji||'🎁'));node.title=p.name;node.setAttribute('aria-label',p.name);
+ node.classList.remove('photo','photo-extra','custom-photo');node.style.backgroundImage='';node.style.backgroundPosition='';
+ if(p.image_url){try{const url=new URL(p.image_url);if(url.protocol==='https:'){node.style.backgroundImage='url('+JSON.stringify(url.href)+')';node.classList.add('custom-photo');return}}catch{}}
+ const extra=p.image_set==='extra',index=Number(p.image_index);
+ if(Number.isFinite(index)&&(extra?extraReady:photoReady)){
+  node.classList.add('photo');if(extra)node.classList.add('photo-extra');
+  node.style.backgroundPosition=extra?((index%5)*25+'% '+Math.floor(index/5)*100+'%'):((index%4)*100/3+'% '+Math.floor(index/4)*25+'%');
  }
- renderTable();
- if(!remaining&&!busy)hint('Đã kết thúc lượt quay. Bạn có thể xem lại kết quả.',false);
 }
-function filteredRows(){const q=normalize($('search').value).toLocaleLowerCase('vi');return winners.filter(w=>(w.player_name+' '+gift(w.prize_id).name).toLocaleLowerCase('vi').includes(q))}
-function renderTable(){const tbody=$('result-rows');tbody.replaceChildren();const filtered=filteredRows();$('empty-table').hidden=filtered.length>0;
- filtered.forEach(row=>{const tr=el('tr','result-row'),p=gift(row.prize_id),prize=el('td'),wrap=el('div','prize-cell'),action=el('td'),button=el('button','replay-button','Xem lại');button.type='button';button.disabled=busy;button.dataset.replayId=row.request_id;button.setAttribute('aria-label','Xem lại kết quả của '+row.player_name);button.addEventListener('click',e=>{e.stopPropagation();showWin(row,true,button)});tr.addEventListener('click',()=>showWin(row,true,button));wrap.append(picture(p),el('span','',p.name));prize.append(wrap);action.append(button);tr.append(el('td','',String(winners.indexOf(row)+1)),el('td','',row.player_name),prize,el('td','',formatTime(row.created_at)),action);tbody.append(tr)});
- $('export').disabled=!winners.length;
+function picture(p){const box=el('div','gift-image');setPicture(box,p);return box}
+function onPhotoLoaded(){render();if($('win-dialog').open)paintWin()}
+const original=new Image(),extra=new Image();original.onload=()=>{photoReady=true;onPhotoLoaded()};extra.onload=()=>{extraReady=true;onPhotoLoaded()};original.src='gifts.png';extra.src='gifts-extra.webp';
+async function api(path,body){
+ if(!config.url||!config.key)throw new Error('MISSING_CONFIG');
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),22000);
+ try{
+  const response=await fetch(config.url.replace(/\/$/,'')+'/rest/v1/'+path,{method:body?'POST':'GET',headers:{apikey:config.key,'Content-Type':'application/json',...(config.key.startsWith('eyJ')?{Authorization:'Bearer '+config.key}:{})},body:body?JSON.stringify(body):undefined,signal:ctrl.signal});
+  const result=await response.json().catch(()=>null);
+  if(!response.ok)throw Object.assign(new Error(result?.message||'HTTP '+response.status),{code:result?.code,status:response.status});
+  return result;
+ }finally{clearTimeout(timer)}
 }
-async function api(path,opts={}){
- const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),20000);
- try{const response=await fetch(config.url.replace(/\/$/,'')+'/rest/v1/'+path,{...opts,signal:controller.signal,headers:{apikey:config.key,'Content-Type':'application/json',...(config.key.startsWith('eyJ')?{Authorization:'Bearer '+config.key}:{}),...opts.headers}});
- const data=await response.json().catch(()=>null);if(!response.ok)throw Object.assign(new Error(data?.message||'Không kết nối được máy chủ'),{code:data?.code,status:response.status});return data;
- }finally{clearTimeout(timeout)}
+const rpc=(name,data)=>api('rpc/'+prefix+'_'+name,data);
+function setStatus(text,connected){$('connection-label').textContent=text;$('status-dot').classList.toggle('live',connected)}
+function hint(text,error=false){$('hint').textContent=text;$('hint').classList.toggle('error',error)}
+function actionHint(text,error=false){$('action-hint').textContent=text;$('action-hint').classList.toggle('error',error)}
+function errText(e){
+ const msg=String(e?.message||e);
+ if(msg.includes('ALREADY_PLAYED'))return 'Tên này đã có lượt quay. Hãy xem trong danh sách kết quả hoặc dùng đúng thiết bị ban đầu.';
+ if(msg.includes('SOLD_OUT'))return 'Cuộc quay đã kết thúc. Bạn vẫn có thể xem và sử dụng quyền năng đã nhận.';
+ if(msg.includes('NO_POWER'))return 'Quyền năng này đã được sử dụng hoặc không khả dụng.';
+ if(msg.includes('NO_TARGET')||msg.includes('INVALID_TARGET'))return 'Chưa có người chơi phù hợp. Hãy thử lại khi có thêm người trúng.';
+ if(msg.includes('NOT_OWNER'))return 'Không thể xác minh quyền năng. Dùng thiết bị và trình duyệt đã quay quà.';
+ if(msg.includes('INVALID_NAME'))return 'Tên người chơi không hợp lệ.';
+ if(msg.includes('MISSING_CONFIG'))return 'Chưa cấu hình kết nối Supabase.';
+ return 'Chưa xác nhận được thao tác. Hãy thử lại; yêu cầu cũ sẽ không bị tính thêm lượt.';
+}
+function showToast(text){$('toast-text').textContent=text;$('toast').hidden=false}
+$('toast-close').addEventListener('click',()=>$('toast').hidden=true);
+$('toast-view').addEventListener('click',()=>{const p=me();if(p)showWin(p);$('toast').hidden=true});
+function demoState(){const v=load('data',{players:[],events:[]});return {players:Array.isArray(v?.players)?v.players:[],events:Array.isArray(v?.events)?v.events:[]}}
+function change(p,to){return {player_id:p.id,player_name:p.player_name,from_prize_id:p.prize_id??null,to_prize_id:to,from_name:p.prize_id?gift(p.prize_id).name:null,to_name:gift(to).name}}
+function demoDraw(s){
+ const state=demoState(),prior=state.players.find(p=>p.id===s.id);if(prior)return prior;
+ if(state.players.some(p=>comparable(p.player_name)===comparable(s.name)))throw new Error('ALREADY_PLAYED');
+ const p=random(activePrizes().filter(p=>!state.players.some(w=>Number(w.prize_id)===Number(p.id))));if(!p)throw new Error('SOLD_OUT');
+ const deck=['swap','swap','swap','swap','reroll_self','reroll_self','reroll_self','reroll_other','reroll_other','reroll_other','surprise_swap','surprise_swap',...Array(18).fill(null)];
+ for(const row of state.players){const i=deck.indexOf(row.power);if(i!==-1)deck.splice(i,1)}
+ const row={id:s.id,player_name:s.name,prize_id:p.id,power:random(deck),power_used_at:null,created_at:now(),updated_at:now()};
+ state.players.push(row);state.events.push({id:state.events.length+1,event_type:'draw',actor_id:row.id,actor_name:row.player_name,power:row.power,changes:[change({...row,prize_id:null},p.id)],created_at:now()});save('data',state);return row;
+}
+function demoPower(s,requestId,target){
+ const state=demoState(),old=state.events.find(e=>e.request_id===requestId&&e.actor_id===s.id),actor=state.players.find(p=>p.id===s.id);
+ if(old)return {event_id:old.id,event_type:old.event_type,changes:old.changes,player:actor};
+ if(!actor||!actor.power||actor.power_used_at)throw new Error('NO_POWER');
+ let subject=actor,partner=null,chosen=null;
+ if(actor.power==='swap'||actor.power==='reroll_other'){partner=state.players.find(p=>p.id===target&&p.id!==actor.id);if(!partner)throw new Error('INVALID_TARGET');if(actor.power==='reroll_other'){subject=partner;partner=null}}
+ if(actor.power==='surprise_swap'){partner=random(state.players.filter(p=>p.id!==actor.id));if(!partner)throw new Error('NO_TARGET')}
+ if(actor.power==='reroll_self'||actor.power==='reroll_other'){chosen=random(activePrizes().filter(p=>!state.players.some(w=>Number(w.prize_id)===Number(p.id))));if(!chosen){partner=random(state.players.filter(p=>p.id!==subject.id));if(!partner)throw new Error('NO_TARGET')}}
+ const changes=partner?[change(subject,partner.prize_id),change(partner,subject.prize_id)]:[change(subject,chosen.id)];
+ for(const ch of changes){const row=state.players.find(p=>p.id===ch.player_id);row.prize_id=ch.to_prize_id;row.updated_at=now()}
+ actor.power_used_at=now();const event={id:state.events.length+1,event_type:actor.power,actor_id:actor.id,actor_name:actor.player_name,power:actor.power,changes,created_at:now(),request_id:requestId};state.events.push(event);save('data',state);
+ return {event_id:event.id,event_type:event.event_type,changes,player:actor}
 }
 async function refresh(){
- const token=++updateToken;
- try{const rows=live?await api(config.table+'?select=request_id,player_name,prize_id,created_at&order=created_at.desc&limit='+PRIZES.length):getDemo();if(token!==updateToken)return;const next=sortRows(rows),changed=JSON.stringify(next)!==JSON.stringify(winners),wasReady=ready;winners=next;ready=true;setStatus(live?'Đã kết nối Supabase':'Chế độ demo',live);if(changed||!wasReady)render();if(!busy&&$('hint').dataset.connError){delete $('hint').dataset.connError;hint('Mỗi người một lượt, mỗi món quà chỉ trúng một lần.')}}catch(err){if(token!==updateToken)return;ready=false;setStatus('Mất kết nối',false);render();if(!busy){hint('Không kết nối được dữ liệu. Đang thử lại...',true);$('hint').dataset.connError='1'}}}
-function localDraw(name,id){
- const rows=getDemo();const prior=rows.find(w=>w.request_id===id);if(prior)return prior;
- if(rows.some(w=>same(w.player_name,name)))throw new Error('ALREADY_PLAYED');
- const remaining=PRIZES.filter(p=>!rows.some(w=>Number(w.prize_id)===p.id));
- if(!remaining.length)throw new Error('SOLD_OUT');
- const n=crypto.getRandomValues(new Uint32Array(1))[0];const row={request_id:id,player_name:name,prize_id:remaining[n%remaining.length].id,created_at:new Date().toISOString()};localStorage.setItem(STORAGE,JSON.stringify([row,...rows]));return row;
+ const seq=++updateSeq;
+ try{
+   const catalog=await api(prefix+'_prizes?select=*&order=id.asc&limit=100');
+   const data=demo?demoState():{players:[],events:[]};
+   if(!demo){[data.players,data.events]=await Promise.all([api(prefix+'_players?select=*&order=created_at.desc&limit=100'),api(prefix+'_events?select=*&order=id.desc&limit=200')])}
+   if(seq!==updateSeq)return;
+   const oldMe=me(),oldPrize=oldMe?.prize_id;
+   const nextPlayers=sortedPlayers(data.players),nextEvents=sortedEvents(data.events);
+   const changed=JSON.stringify([catalog,nextPlayers,nextEvents])!==JSON.stringify([prizes,players,events]);
+   const wasReady=ready;prizes=catalog;players=nextPlayers;events=nextEvents;ready=true;setStatus(demo?'Chế độ demo':'Đã kết nối Supabase',!demo);
+   const current=me();
+   if(oldPrize&&current?.prize_id!==oldPrize&&!busy&&!powerBusy){
+     showToast('Quà của bạn đã thay đổi thành '+gift(current.prize_id).name+'!');
+     if($('win-dialog').open&&viewedId===current.id){paintWin();fireworks(gift(current.prize_id).is_special)}
+   }
+   if(changed||!wasReady){render();if($('win-dialog').open)paintWin()}
+ }catch(e){if(seq!==updateSeq)return;ready=false;setStatus('Mất kết nối',false);render();if(!busy)hint('Mất kết nối với database. Đang thử lại...',true)}
 }
-async function draw(name,id){
- if(!live)return localDraw(name,id);
- try{const rows=await api(config.table+'?select=request_id,player_name,prize_id,created_at',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({request_id:id,player_name:name})});if(!rows?.[0])throw new Error('Không nhận được kết quả');return rows[0]}
- catch(err){try{const rows=await api(config.table+'?request_id=eq.'+encodeURIComponent(id)+'&select=request_id,player_name,prize_id,created_at');if(rows?.[0])return rows[0]}catch{}throw err}
+function fillPower(prefixId,p){
+ const code=powerFor(p?.power);$(prefixId+'-power').hidden=!code;
+ if(!code)return;$(prefixId+'-power-icon').textContent=code.icon;$(prefixId+'-power-name').textContent=code.name;$(prefixId+'-power-state').textContent=p.power_used_at?'ĐÃ SỬ DỤNG':'✦ QUYỀN NĂNG ĐẶC BIỆT';$(prefixId+'-power-desc').textContent=code.desc;
 }
-function pendingFor(name){
- try{const old=JSON.parse(sessionStorage.getItem(PENDING)||'null');if(old?.live===live&&same(old?.name,name)&&old?.id)return old.id}catch{}
- const id=crypto.randomUUID();sessionStorage.setItem(PENDING,JSON.stringify({id,name,live}));return id;
+function render(){
+ const m=me(),count=players.length; $('winner-count').textContent=count;$('metric-winners').textContent=count;
+ $('draw-form').hidden=!!m;$('my-card').hidden=!m;
+ $('draw-button').disabled=busy||!ready;$('player-name').disabled=busy;
+ $('draw-button').textContent=busy?'Đang quay…':'✦ Quay quà ngay';
+ if(m){const p=gift(m.prize_id);$('my-name').textContent=m.player_name;$('my-prize').textContent=p.name;setPicture($('my-image'),p);$('my-special').hidden=!p.is_special;fillPower('my',m);$('use-my-power').hidden=!m.power||!!m.power_used_at;$('use-my-power').disabled=powerBusy||!ready;$('my-feedback').textContent=m.power_used_at?'Quyền năng đã được dùng.':''}
+ const list=$('winner-list');list.replaceChildren();
+ if(!count){const b=el('div','empty-winners');b.append(el('div','empty-icon','✧'),el('b','','Chưa có người trúng quà'),el('p','','Bạn có thể là người đầu tiên!'));list.append(b)}
+ for(const w of players){const p=gift(w.prize_id),button=el('button','winner-row'),info=el('div','winner-info');button.type='button';button.setAttribute('aria-label','Xem quà của '+w.player_name);button.disabled=busy||powerBusy;info.append(el('b','',w.player_name),el('small',p.is_special?'prize-special':'',p.name));button.append(picture(p),info,el('span','replay-icon','↗'));button.addEventListener('click',()=>showWin(w));list.append(button)}
+ renderResults();renderHistory();
+ if($('action-dialog').open&&!powerBusy)updateTargets();
 }
-const delay=ms=>new Promise(r=>setTimeout(r,ms));
-async function animate(promise){
- const start=performance.now(),duration=reduced?800:3100;const stage=$('stage');stage.classList.add('rolling');$('gift-box').classList.add('hidden');$('rolling-image').classList.remove('hidden');$('stage-title').textContent='Đang quay…';$('stage-text').textContent='Bí mật sắp được bật mí!';$('progress').hidden=false;
- const available=PRIZES.filter(p=>!winners.some(w=>Number(w.prize_id)===p.id));let n=0;
- const tick=()=>{setPicture($('rolling-image'),(available.length?available:PRIZES)[n++%(available.length||PRIZES.length)]);$('bar').style.width=Math.min(95,(performance.now()-start)/duration*100)+'%'};
- tick();const timer=setInterval(tick,reduced?400:70);
- try{const outcome=await promise;await delay(Math.max(0,duration-(performance.now()-start)));clearInterval(timer);setPicture($('rolling-image'),gift(outcome.prize_id));$('bar').style.width='100%';stage.classList.remove('rolling');$('stage-title').textContent=gift(outcome.prize_id).name;$('stage-text').textContent='Món quà đã được mở!';await delay(reduced?0:380);return outcome}
- catch(err){resetStage();throw err}
- finally{clearInterval(timer);$('progress').hidden=true}
-}
-function resetStage(){$('stage').classList.remove('rolling');$('rolling-image').classList.add('hidden');$('gift-box').classList.remove('hidden');$('stage-title').textContent='Hộp quà bí mật';$('stage-text').textContent='Một món quà đang chờ bạn!';$('bar').style.width='0';$('progress').hidden=true}
-$('draw-form').addEventListener('submit',async e=>{
- e.preventDefault();if(busy||!ready)return;
- const name=normalize($('player-name').value);if(!name){hint('Bạn chưa nhập tên.',true);$('player-name').focus();return}
- if(name.length>60){hint('Tên không được dài hơn 60 ký tự.',true);return}
- busy=true;hint('Đang mở quà cho '+name+'…');$('draw-button').textContent='Đang quay…';render();
- try{const id=pendingFor(name);const result=await animate(draw(name,id));if(!winners.some(w=>w.request_id===result.request_id))winners=sortRows([result,...winners]);sessionStorage.removeItem(PENDING);showWin(result);hint('Đã lưu kết quả thành công!');}
- catch(err){const message=String(err.message);if(message.includes('ALREADY_PLAYED')||err.code==='23505'){hint('Tên này đã quay quà rồi. Vui lòng nhập tên người khác.',true);sessionStorage.removeItem(PENDING)}else if(message.includes('SOLD_OUT')){hint('Tất cả quà đã được mở!',true);sessionStorage.removeItem(PENDING)}else if(message.includes('INVALID_PLAYER')){hint('Tên chưa hợp lệ.',true);sessionStorage.removeItem(PENDING)}else{hint('Chưa xác nhận được kết quả. Thử lại với cùng tên để không bị mất lượt.',true)}}
- finally{busy=false;$('draw-button').replaceChildren(el('span','','✦'),document.createTextNode(' Quay quà ngay'));render();refresh()}
-});
-function showWin(row,replay=false,source=null){
- if($('win-dialog').open||(replay&&busy))return;
- currentWin=row;replaying=replay;replayFocus=source;
- $('winner-name').textContent=row.player_name;$('winner-prize').textContent=gift(row.prize_id).name;setPicture($('win-image'),gift(row.prize_id));
- $('next-player').textContent=replay?'Đóng kết quả':'Tiếp tục quay';$('win-dialog').showModal();if(!reduced)fireworks();
-}
-function nextPlayer(){if($('win-dialog').open)$('win-dialog').close()}
-$('next-player').addEventListener('click',nextPlayer);$('close-dialog').addEventListener('click',nextPlayer);
-$('win-dialog').addEventListener('close',()=>{
- const wasReplay=replaying,source=replayFocus,id=currentWin?.request_id;
- currentWin=null;replaying=false;replayFocus=null;fireworksRun++;$('confetti').style.display='none';
- if(wasReplay){
-   const replacement=source?.isConnected?source:[...document.querySelectorAll('[data-replay-id]')].find(n=>n.dataset.replayId===id&&n.getClientRects().length);
-   replacement?.focus();return;
+function renderResults(){
+ const q=comparable($('search').value),found=players.filter(p=>comparable(p.player_name+' '+gift(p.prize_id).name).includes(q));
+ const tbody=$('result-rows');tbody.replaceChildren();$('empty-table').hidden=found.length>0;
+ for(const w of found){
+  const p=gift(w.prize_id),row=el('tr','result-row'),td=el('td'),wrap=el('div','prize-cell'),power=el('td'),act=el('td'),button=el('button','replay-button','Xem lại');wrap.append(picture(p),el('span','',p.name));td.append(wrap);
+  if(w.power){const text=powerFor(w.power)?.name||w.power;power.append(el('span','power-pill'+(w.power_used_at?' used':''),text+(w.power_used_at?' · Đã dùng':'')))}else power.textContent='—';
+  button.type='button';button.disabled=busy||powerBusy;button.setAttribute('aria-label','Xem lại kết quả của '+w.player_name);button.addEventListener('click',e=>{e.stopPropagation();showWin(w)});act.append(button);row.addEventListener('click',()=>showWin(w));
+  row.append(el('td','',String(players.indexOf(w)+1)),el('td','',w.player_name),td,power,el('td','',formatTime(w.created_at)),act);tbody.append(row)
  }
- $('player-name').value='';resetStage();hint('Mỗi người một lượt, mỗi món quà chỉ trúng một lần.');render();if(!$('player-name').disabled)$('player-name').focus()
+ $('export').disabled=!players.length;
+}
+function renderHistory(){
+ const filter=$('history-filter').value,list=$('history-list');list.replaceChildren();
+ const found=events.filter(e=>filter==='all'||(filter==='draw'?e.event_type==='draw':e.event_type!=='draw'));$('empty-history').hidden=found.length>0;
+ for(const event of found){
+  const special=event.event_type!=='draw'||event.power||event.changes?.some(c=>gift(c.to_prize_id).is_special);
+  const card=el('article','history-entry'+(special?' special':'')),head=el('div','history-head'),left=el('div'),detail=el('div','history-detail');left.append(el('strong','',event.actor_name),el('span','history-label',EVENT_NAMES[event.event_type]||event.event_type));if(event.event_type==='draw'&&event.power)left.append(el('span','power-pill',powerFor(event.power)?.name||event.power));head.append(left,el('time','',formatTime(event.created_at)));
+  for(const c of event.changes||[]){const line=el('div','history-line');line.append(el('b','',c.player_name+':'));if(c.from_prize_id!==null){line.append(el('span','history-from',c.from_name||gift(c.from_prize_id).name),el('span','history-arrow','→'))}line.append(el('span','history-to',(c.to_name||gift(c.to_prize_id).name)+(gift(c.to_prize_id).is_special?' ✦':'')));detail.append(line)}
+  card.append(head,detail);list.append(card)
+ }
+}
+function resetStage(){
+ $('stage').classList.remove('rolling');$('gift-box').classList.remove('hidden');$('rolling-image').classList.add('hidden');$('progress').hidden=true;$('bar').style.width='0';$('stage-title').textContent='Hộp quà bí mật';$('stage-text').textContent='Cơ hội nhận thêm quyền năng đặc biệt!';
+}
+async function animate(drawPromise){
+ const start=performance.now(),duration=reduced?500:3100;
+ $('stage').classList.add('rolling');$('gift-box').classList.add('hidden');$('rolling-image').classList.remove('hidden');$('progress').hidden=false;$('stage-title').textContent='Đang quay…';$('stage-text').textContent='Bí mật sắp được bật mí!';
+ let i=0;const pool=activePrizes();const tick=()=>{if(pool.length)setPicture($('rolling-image'),pool[i++%pool.length]);$('bar').style.width=Math.min(95,(performance.now()-start)/duration*100)+'%'};tick();const timer=setInterval(tick,reduced?450:65);
+ try{const row=await drawPromise;await delay(Math.max(0,duration-(performance.now()-start)));clearInterval(timer);setPicture($('rolling-image'),gift(row.prize_id));$('stage').classList.remove('rolling');$('stage-title').textContent=gift(row.prize_id).name;$('stage-text').textContent=row.power?'Bạn đã nhận thêm quyền năng!':'Món quà đã được mở!';$('bar').style.width='100%';await delay(reduced?0:300);return row}
+ catch(e){resetStage();throw e}finally{clearInterval(timer);$('progress').hidden=true}
+}
+function sessionFor(name){
+ let session=sessions.find(s=>comparable(s.name)===comparable(name));
+ if(!session){session={id:crypto.randomUUID(),name,token:token()};const next=[...sessions,session];save('sessions',next);sessions=next}
+ return session;
+}
+function activate(s){activeId=s.id;save('active',activeId)}
+$('draw-form').addEventListener('submit',async event=>{
+ event.preventDefault();if(busy||!ready)return;const name=normalize($('player-name').value);if(!name||name.length>60){hint('Vui lòng nhập tên hợp lệ.',true);return}
+ busy=true;hint('Đang mở quà cho '+name+'…');render();
+ try{
+  const s=sessionFor(name);const known=players.find(p=>p.id===s.id);
+  const row=known?await (demo?Promise.resolve(known):rpc('resume',{p_id:s.id,p_token:s.token})):await animate(demo?Promise.resolve().then(()=>demoDraw(s)):rpc('draw',{p_id:s.id,p_name:name,p_token:s.token}));
+  if(!players.some(p=>p.id===row.id))players=sortedPlayers([row,...players]);else players=players.map(p=>p.id===row.id?row:p);activate(s);$('player-name').value='';showWin(row);hint('Kết quả đã được lưu.');
+ }catch(error){hint(errText(error),true)}finally{busy=false;render();refresh();resetStage()}
 });
-function route(){const results=location.hash==='#results';$('play').hidden=results;$('results').hidden=!results;document.querySelectorAll('.nav-link').forEach(a=>{const active=a.hash===(results?'#results':'#play');a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});if(results)renderTable()}
-window.addEventListener('hashchange',route);$('search').addEventListener('input',renderTable);
-$('export').addEventListener('click',()=>{const quote=s=>{s=String(s);if(/^[=+\-@\t\r\n]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};const csv=[['STT','Người trúng','Món quà','Thời gian'],...winners.map((w,i)=>[i+1,w.player_name,gift(w.prize_id).name,formatTime(w.created_at)])].map(r=>r.map(quote).join(',')).join('\r\n');const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=el('a');a.href=url;a.download='secret-gift-ket-qua.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
-function fireworks(){const run=++fireworksRun,canvas=$('confetti'),ctx=canvas.getContext('2d'),dpr=Math.min(devicePixelRatio||1,2);if(!ctx)return;canvas.style.display='block';canvas.width=innerWidth*dpr;canvas.height=innerHeight*dpr;ctx.scale(dpr,dpr);const colors=['#e54e4a','#f1c45e','#62b78d','#fff7d8','#fa9565'];const particles=[];const started=performance.now();let lastBurst=-250;
- function burst(x,y){for(let i=0;i<58;i++){const a=Math.random()*Math.PI*2,s=2+Math.random()*7;particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-2,life:55+Math.random()*35,color:colors[i%colors.length],size:2+Math.random()*4,rot:Math.random()*6})}}
- function frame(now){if(run!==fireworksRun)return;const elapsed=now-started;ctx.clearRect(0,0,innerWidth,innerHeight);if(elapsed-lastBurst>220&&elapsed<1750){burst(innerWidth*(.08+.2*Math.random()),innerHeight*(.15+.55*Math.random()));burst(innerWidth*(.72+.2*Math.random()),innerHeight*(.15+.55*Math.random()));lastBurst=elapsed}for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.life--;if(p.life<0){particles.splice(i,1);continue}p.x+=p.vx;p.y+=p.vy;p.vy+=.081;p.vx*=.993;p.rot+=.08;ctx.save();ctx.globalAlpha=Math.min(1,p.life/24);ctx.translate(p.x,p.y);ctx.rotate(p.rot);ctx.fillStyle=p.color;ctx.fillRect(-p.size/2,-p.size/2,p.size,p.size*1.5);ctx.restore()}if(elapsed<4400&&$('win-dialog').open)requestAnimationFrame(frame);else{ctx.clearRect(0,0,innerWidth,innerHeight);canvas.style.display='none'}}
+$('switch-player').addEventListener('click',()=>{activeId=null;save('active',null);resetStage();render();$('player-name').value='';$('player-name').focus();hint('Nhập tên người khác hoặc tên đã quay trên thiết bị này.')});
+$('replay-my').addEventListener('click',()=>{const m=me();if(m)showWin(m)});
+function paintWin(){
+ const row=players.find(p=>p.id===viewedId);if(!row)return;const p=gift(row.prize_id);
+ $('win-dialog').classList.toggle('jackpot',!!p.is_special);$('win-title').textContent=p.is_special?'Trúng quà đặc biệt!':row.power?'Quà + quyền năng!':'Chúc mừng!';
+ $('win-kicker').textContent=p.is_special?'★  JACKPOT  ★':'✦  SECRET GIFT  ✦';$('winner-name').textContent=row.player_name;$('winner-prize').textContent=p.name;setPicture($('win-image'),p);$('win-jackpot').hidden=!p.is_special;fillPower('win',row);
+ $('win-use').hidden=row.id!==me()?.id||!row.power||!!row.power_used_at;$('win-use').disabled=powerBusy||!ready;
+}
+function showWin(row){if(!row||powerBusy||$('action-dialog').open||$('action-result').open)return;viewedId=row.id;paintWin();if(!$('win-dialog').open)$('win-dialog').showModal();if(!reduced)fireworks(gift(row.prize_id).is_special)}
+$('win-dialog').addEventListener('close',()=>{viewedId=null;fireworksSeq++;$('confetti').style.display='none'});
+document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>{const d=$(b.dataset.close);if(d.id==='action-dialog'&&powerBusy)return;d.close()}));
+function updateTargets(){
+ const actor=me();if(!actor)return;const def=powerFor(actor.power),select=$('target-select'),old=select.value,others=players.filter(p=>p.id!==actor.id);
+ $('target-label').hidden=!def?.target;select.hidden=!def?.target;select.required=!!def?.target;
+ if(def?.target){select.replaceChildren(new Option('Chọn người muốn tác động…',''));for(const w of others)select.append(new Option(w.player_name+' — '+gift(w.prize_id).name,w.id));if(others.some(w=>w.id===old))select.value=old;renderTargetPreview()}
+ else $('target-preview').hidden=true;
+ const available=def?.target?others.length>0:actor.power!=='surprise_swap'||others.length>0;
+ $('action-confirm').disabled=!available||powerBusy||!ready;if(!available)actionHint('Cần ít nhất một người chơi khác đã nhận quà.');
+}
+function renderTargetPreview(){const target=players.find(w=>w.id===$('target-select').value),box=$('target-preview');box.hidden=!target;box.replaceChildren();if(target){const part=el('div');part.append(el('strong','',target.player_name),el('p','',gift(target.prize_id).name));box.append(picture(gift(target.prize_id)),part)}}
+$('target-select').addEventListener('change',renderTargetPreview);
+function openPower(){
+ const actor=me(),def=powerFor(actor?.power);if(!def||actor.power_used_at||powerBusy)return;
+ if($('win-dialog').open)$('win-dialog').close();$('action-title').textContent=def.icon+' '+def.name;$('action-desc').textContent=def.desc+' Quyền năng chỉ dùng một lần, kết quả được cập nhật ngay.';actionHint('');updateTargets();$('action-dialog').showModal();
+}
+$('use-my-power').addEventListener('click',openPower);$('win-use').addEventListener('click',openPower);$('action-dialog').addEventListener('cancel',e=>{if(powerBusy)e.preventDefault()});
+function actionRequest(s,target){if(pendingAction?.player_id===s.id&&pendingAction.target===target)return pendingAction;pendingAction={player_id:s.id,target,request_id:crypto.randomUUID()};save('pending-action',pendingAction);return pendingAction}
+function clearPending(){pendingAction=null;save('pending-action',null)}
+function changesView(changes,container){container.replaceChildren();for(const c of changes||[]){const card=el('div','change-item'),flow=el('div','change-flow');card.append(el('strong','',c.player_name));for(const [id,name] of [[c.from_prize_id,c.from_name],[c.to_prize_id,c.to_name]]){if(flow.childNodes.length)flow.append(el('span','change-arrow','→'));const col=el('div','change-prize');if(id)col.append(picture(gift(id)));col.append(el('span','',name||gift(id).name));if(gift(id).is_special)col.append(el('span','special-badge','JACKPOT'));flow.append(col)}card.append(flow);container.append(card)}}
+$('action-form').addEventListener('submit',async e=>{
+ e.preventDefault();const s=ownedSession(),actor=me();if(powerBusy||!s||!actor||!actor.power||actor.power_used_at||!ready)return;
+ const def=powerFor(actor.power),target=def.target?$('target-select').value:null;if(def.target&&!target){actionHint('Hãy chọn người chơi.',true);return}
+ powerBusy=true;$('action-confirm').disabled=true;$('action-confirm').textContent='Đang kích hoạt…';$('target-select').disabled=true;actionHint('Đang xử lý quyền năng…');render();
+ try{
+  const req=actionRequest(s,target);const result=await (demo?Promise.resolve().then(()=>demoPower(s,req.request_id,target)):rpc('use_power',{p_id:s.id,p_token:s.token,p_request_id:req.request_id,p_target:target}));
+  for(const c of result.changes||[]){const row=players.find(p=>p.id===c.player_id);if(row)row.prize_id=c.to_prize_id}players=players.map(p=>p.id===result.player.id?result.player:p);clearPending();$('action-dialog').close();changesView(result.changes,$('action-changes'));$('action-result-title').textContent=result.changes?.some(c=>gift(c.to_prize_id).is_special)?'Quà đặc biệt đã đổi chủ!':'Biến hóa thành công!';$('action-result').showModal();
+ }catch(error){if(error.status&&error.status<500)clearPending();actionHint(errText(error),true)}
+ finally{powerBusy=false;$('target-select').disabled=false;$('action-confirm').textContent='Kích hoạt quyền năng';render();refresh()}
+});
+function route(){const hash=location.hash.slice(1),page=['play','results','history'].includes(hash)?hash:'play';for(const id of ['play','results','history'])$(id).hidden=id!==page;document.querySelectorAll('.nav-link').forEach(a=>{const yes=a.hash==='#'+page;a.classList.toggle('active',yes);if(yes)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});if(page==='results')renderResults();if(page==='history')renderHistory()}
+window.addEventListener('hashchange',route);$('search').addEventListener('input',renderResults);$('history-filter').addEventListener('change',renderHistory);
+$('export').addEventListener('click',()=>{const quote=value=>{let s=String(value??'');if(/^[=+\-@\t\r\n]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};const csv=[['STT','Người chơi','Quà hiện tại','Quyền năng','Đã dùng','Thời gian'],...players.map((p,i)=>[i+1,p.player_name,gift(p.prize_id).name,powerFor(p.power)?.name||'',p.power_used_at?'Có':'Không',formatTime(p.created_at)])].map(r=>r.map(quote).join(',')).join('\r\n');const url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));const a=el('a');a.href=url;a.download='secret-gift-party-ket-qua.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
+function fireworks(special=false){
+ const run=++fireworksSeq,canvas=$('confetti'),ctx=canvas.getContext('2d'),dpr=Math.min(devicePixelRatio||1,2);if(!ctx)return;
+ canvas.width=innerWidth*dpr;canvas.height=innerHeight*dpr;canvas.style.display='block';ctx.scale(dpr,dpr);const colors=special?['#f8e7a1','#f5c950','#ffdd7a','#fff7d8','#c99a39']:['#e54e4a','#f1c45e','#62b78d','#fff7d8','#fa9565'];const ps=[],start=performance.now();let last=-300;
+ function burst(x,y){for(let i=0;i<(special?76:45);i++){const a=Math.random()*Math.PI*2,s=2+Math.random()*7;ps.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-2,life:55+Math.random()*35,color:colors[i%colors.length],size:2+Math.random()*4,rot:Math.random()*6})}}
+ function frame(t){if(run!==fireworksSeq)return;const elapsed=t-start;ctx.clearRect(0,0,innerWidth,innerHeight);if(elapsed-last>220&&elapsed<(special?2400:1600)){burst(innerWidth*(.07+.2*Math.random()),innerHeight*(.15+.55*Math.random()));burst(innerWidth*(.73+.2*Math.random()),innerHeight*(.15+.55*Math.random()));last=elapsed}for(let i=ps.length-1;i>=0;i--){const p=ps[i];if(--p.life<0){ps.splice(i,1);continue}p.x+=p.vx;p.y+=p.vy;p.vy+=.081;p.vx*=.993;p.rot+=.08;ctx.save();ctx.globalAlpha=Math.min(1,p.life/24);ctx.translate(p.x,p.y);ctx.rotate(p.rot);ctx.fillStyle=p.color;ctx.fillRect(-p.size/2,-p.size/2,p.size,p.size*1.5);ctx.restore()}if(elapsed<4500&&$('win-dialog').open)requestAnimationFrame(frame);else canvas.style.display='none'}
  requestAnimationFrame(frame);
 }
-window.addEventListener('storage',e=>{if(!live&&e.key===STORAGE)refresh()});
-route();render();refresh();setInterval(()=>{if(!busy)refresh()},live?4000:1500);
+window.addEventListener('storage',e=>{if(e.key===namespace+':data'&&demo)refresh()});
+route();render();refresh();setInterval(()=>{if(!busy&&!powerBusy)refresh()},3000);

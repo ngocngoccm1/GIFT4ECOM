@@ -2,58 +2,75 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#102e28">
-<title>Secret Gift — Quay quà Giáng sinh</title>
-<meta name="description" content="Một vòng quay, một món quà bất ngờ. Bốc quà Giáng sinh và xem danh sách trúng thưởng.">
-<link rel="stylesheet" href="style.css?v=2">
+<title>Secret Gift Party — Quà & quyền năng</title>
+<meta name="description" content="Quay quà Giáng sinh, nhận quyền năng bí mật và đổi quà cùng bạn bè.">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <div class="snow" aria-hidden="true"></div>
 <header class="header">
-  <a href="#play" class="brand"><span class="brand-mark">✳</span><span>secret<span class="brand-accent">gift.</span><small>CHRISTMAS EDITION</small></span></a>
-  <nav aria-label="Điều hướng"><a class="nav-link active" href="#play">Quay quà</a><a class="nav-link" href="#results">Kết quả</a></nav>
-  <div class="connection"><span id="status-dot"></span><span id="connection-label">Đang kết nối</span></div>
+ <a href="#play" class="brand"><span class="brand-mark">✳</span><span>secret<span class="brand-accent">gift.</span><small>PARTY EDITION</small></span></a>
+ <nav aria-label="Điều hướng"><a class="nav-link active" href="#play">Quay quà</a><a class="nav-link" href="#results">Kết quả</a><a class="nav-link" href="#history">Lịch sử</a></nav>
+ <div class="connection"><span id="status-dot"></span><span id="connection-label">Đang kết nối</span></div>
 </header>
 <main class="main">
 <section id="play" class="screen">
-  <div class="intro"><div class="eyebrow"><span>✦</span> 25 THÁNG 12 <span>✦</span></div><h1>Mở quà.<br> <em>Mở bất ngờ!</em></h1><p>Giáng sinh này, điều thú vị nằm ở món quà bạn không biết trước.</p></div>
-  <div class="game-layout">
-    <div class="game-panel">
-      <div class="stage" id="stage">
-        <span class="stage-star star1">✦</span><span class="stage-star star2">✧</span><span class="stage-star star3">✧</span><span class="stage-star star4">✦</span>
-        <div class="photo-frame" id="photo-frame">
-          <div id="gift-box" class="gift-box" aria-hidden="true"><div class="bow"><i></i><i></i></div><div class="gift-lid"></div><div class="gift-base"></div><div class="gift-ribbon"></div></div>
-          <div class="gift-image hidden" id="rolling-image" aria-hidden="true"></div>
-        </div>
-        <div class="stage-text"><h2 id="stage-title">Hộp quà bí mật</h2><p id="stage-text">Một món quà đang chờ bạn!</p></div>
-        <div class="progress" id="progress" hidden><div id="bar"></div></div>
-      </div>
-      <form id="draw-form" class="draw-form">
-        <label for="player-name">Tên người chơi</label>
-        <div class="form-row"><input id="player-name" name="player" maxlength="60" placeholder="Nhập tên của bạn..." autocomplete="off" required><button id="draw-button" class="primary" type="submit"><span>✦</span> Quay quà ngay</button></div>
-        <div class="form-hint" id="hint" aria-live="polite">Mỗi người một lượt, mỗi món quà chỉ trúng một lần.</div>
-      </form>
-    </div>
-    <aside class="winners-panel">
-      <div class="winners-heading"><div><span class="mini-label">LIVE RESULTS</span><h2>Người trúng quà</h2></div><span class="count" id="winner-count">0</span></div>
-      <div class="winner-list" id="winner-list" aria-live="polite"></div>
-      <a href="#results" class="all-results">Xem tất cả kết quả </a>
-      <div class="winners-footer">✳ &nbsp; Chúc bạn một mùa Giáng sinh vui vẻ!</div>
-    </aside>
+ <div class="intro"><div class="eyebrow">✦ &nbsp; SECRET GIFT PARTY &nbsp; ✦</div><h1>Mở quà.<br> <em>Đổi vận may!</em></h1><p>Quà bí mật, quyền năng bất ngờ và những màn đổi quà không ai đoán trước.</p></div>
+ <div class="game-layout">
+ <div class="game-panel">
+  <div class="stage" id="stage">
+   <span class="stage-star star1">✦</span><span class="stage-star star2">✧</span><span class="stage-star star3">✧</span><span class="stage-star star4">✦</span>
+   <div class="photo-frame"><div id="gift-box" class="gift-box" aria-hidden="true"><div class="bow"><i></i><i></i></div><div class="gift-lid"></div><div class="gift-base"></div><div class="gift-ribbon"></div></div><div id="rolling-image" class="gift-image hidden" aria-hidden="true"></div></div>
+   <div class="stage-text"><h2 id="stage-title">Hộp quà bí mật</h2><p id="stage-text">Cơ hội nhận thêm quyền năng đặc biệt!</p></div><div class="progress" id="progress" hidden><div id="bar"></div></div>
   </div>
+  <form id="draw-form" class="draw-form">
+   <label for="player-name">Tên người chơi</label><div class="form-row"><input id="player-name" maxlength="60" placeholder="Nhập tên của bạn..." autocomplete="off" required><button id="draw-button" class="primary" type="submit">✦ Quay quà ngay</button></div>
+   <p class="form-hint" id="hint" aria-live="polite">Mỗi tên chỉ có một lượt quay. Dùng cùng thiết bị để giữ quyền năng.</p>
+  </form>
+  <div id="my-card" class="my-card" hidden>
+   <div class="my-card-head"><div><span class="mini-label">QUÀ CỦA BẠN</span><h2 id="my-name"></h2></div><button id="replay-my" class="secondary" type="button">Xem quà</button></div>
+   <div class="my-gift"><div id="my-image" class="gift-image"></div><div><strong id="my-prize"></strong><span id="my-special" class="special-badge" hidden>✦ JACKPOT</span></div></div>
+   <div id="my-power" class="power-ticket" hidden><span class="power-symbol" id="my-power-icon"></span><div><span id="my-power-state" class="power-caption"></span><strong id="my-power-name"></strong><p id="my-power-desc"></p></div><button id="use-my-power" class="primary" type="button">Kích hoạt</button></div>
+   <div class="my-actions"><button id="switch-player" class="link-button" type="button">Đổi người chơi trên thiết bị</button><span id="my-feedback" class="my-feedback" role="status"></span></div>
+  </div>
+  <details class="game-rules"><summary>Luật chơi & quyền năng</summary><div class="rules-grid">
+   <div><span>🔄</span><strong>Đổi quà</strong><p>Chọn một người đã trúng để đổi hai món.</p></div>
+   <div><span>🎲</span><strong>Quay lại cho mình</strong><p>Nhận ngẫu nhiên một món khác.</p></div>
+   <div><span>🎯</span><strong>Quay hộ</strong><p>Chọn một người để thay quà của họ.</p></div>
+   <div><span>🌀</span><strong>Đổi bí mật</strong><p>Đổi quà với một người ngẫu nhiên.</p></div>
+   <div><span>🏆</span><strong>Jackpot</strong><p>Phần quà đặc biệt có màn chúc mừng riêng.</p></div>
+  </div><p class="rules-note">Quyền năng đi theo người sở hữu, không đi theo quà; chỉ dùng một lần. Khi hết quà chưa mở, quyền quay lại sẽ đổi với một người ngẫu nhiên. Tất cả thay đổi được ghi vào lịch sử.</p></details>
+ </div>
+ <aside class="winners-panel">
+  <div class="winners-heading"><div><span class="mini-label">LIVE RESULTS</span><h2>Người trúng quà</h2></div><span class="count" id="winner-count">0</span></div><div class="winner-list" id="winner-list" aria-live="polite"></div>
+  <a href="#results" class="all-results">Xem tất cả kết quả</a><div class="winners-footer">✳ &nbsp; Quà có thể thay đổi bất cứ lúc nào!</div>
+ </aside>
+ </div>
 </section>
 <section id="results" class="screen" hidden>
-  <div class="results-intro"><div class="eyebrow">✦ &nbsp; SECRET GIFT &nbsp; ✦</div><h1>Bảng <em>trúng quà.</em></h1><p>Chọn một người trúng để xem lại màn chúc mừng.</p></div>
-  <div class="metrics"><div><span>Số người trúng</span><strong id="metric-winners">0</strong></div></div>
-  <div class="table-panel"><div class="table-head"><h2>Danh sách trúng thưởng</h2><div class="table-tools"><input id="search" placeholder="Tìm tên hoặc món quà..." aria-label="Tìm kết quả"><button id="export" class="secondary">Tải CSV</button></div></div>
-  <div class="table-wrap"><table><thead><tr><th>STT</th><th>Người trúng</th><th>Món quà</th><th>Thời gian</th><th><span class="sr-only">Xem kết quả</span></th></tr></thead><tbody id="result-rows"></tbody></table></div><p class="empty-table" id="empty-table" hidden>Chưa có kết quả phù hợp.</p></div>
-  <a href="#play" class="back-link">Về trang quay quà</a>
+ <div class="results-intro"><div class="eyebrow">✦ &nbsp; SECRET GIFT &nbsp; ✦</div><h1>Bảng <em>trúng quà.</em></h1><p>Đây là quà hiện tại của mỗi người. Chạm vào tên để xem lại.</p></div>
+ <div class="table-panel"><div class="table-head"><h2>Danh sách người chơi <span id="metric-winners" class="table-count">0</span></h2><div class="table-tools"><input id="search" placeholder="Tìm tên hoặc món quà..." aria-label="Tìm kết quả"><button id="export" class="secondary">Tải CSV</button></div></div>
+ <div class="table-wrap"><table><thead><tr><th>STT</th><th>Người trúng</th><th>Quà hiện tại</th><th>Quyền năng</th><th>Thời gian</th><th><span class="sr-only">Xem lại</span></th></tr></thead><tbody id="result-rows"></tbody></table></div><p class="empty-table" id="empty-table" hidden>Chưa có kết quả phù hợp.</p></div>
+ <a href="#play" class="back-link">Về trang quay quà</a>
+</section>
+<section id="history" class="screen" hidden>
+ <div class="results-intro"><div class="eyebrow">✦ &nbsp; PARTY JOURNAL &nbsp; ✦</div><h1>Lịch sử <em>cuộc chơi.</em></h1><p>Từng lượt quay, đổi quà và quyền năng đều được lưu lại.</p></div>
+ <div class="table-panel history-panel"><div class="table-head"><h2>Hoạt động</h2><div class="table-tools"><select id="history-filter" aria-label="Lọc lịch sử"><option value="all">Tất cả hoạt động</option><option value="draw">Lượt quay đầu</option><option value="powers">Dùng quyền năng</option></select></div></div><div id="history-list" class="history-list"></div><p class="empty-table" id="empty-history" hidden>Chưa có hoạt động phù hợp.</p></div><a href="#play" class="back-link">Về trang quay quà</a>
 </section>
 </main>
-<footer class="footer"><span>MADE FOR CHRISTMAS 🎄</span><span>HAVE A MERRY LITTLE CHRISTMAS</span></footer>
+<footer class="footer"><span>MADE FOR CHRISTMAS 🎄</span><span>SECRET GIFT PARTY</span></footer>
 <dialog id="win-dialog" class="win-dialog" aria-labelledby="win-title">
-  <button class="close" id="close-dialog" aria-label="Đóng">×</button>
-  <div class="win-content"><span class="win-kicker">✦ &nbsp; YOU GOT A GIFT! &nbsp; ✦</span><h2 id="win-title">Chúc mừng!</h2><p><strong id="winner-name"></strong> đã nhận được</p><div class="prize-frame"><div id="win-image" class="gift-image"></div></div><h3 id="winner-prize"></h3><p class="win-note">Một món quà nhỏ, một niềm vui lớn.</p><button class="primary" id="next-player">Tiếp tục quay</button></div>
-<canvas id="confetti" aria-hidden="true"></canvas>
+ <button class="close" data-close="win-dialog" aria-label="Đóng">×</button>
+ <div class="win-content"><span class="win-kicker" id="win-kicker">✦ &nbsp; YOU GOT A GIFT! &nbsp; ✦</span><h2 id="win-title">Chúc mừng!</h2><p><strong id="winner-name"></strong> đang sở hữu</p><div class="prize-frame"><div id="win-image" class="gift-image"></div></div><h3 id="winner-prize"></h3><span id="win-jackpot" class="special-badge" hidden>★ PHẦN QUÀ ĐẶC BIỆT</span><div id="win-power" class="power-ticket win-power" hidden><span id="win-power-icon" class="power-symbol"></span><div><span id="win-power-state" class="power-caption"></span><strong id="win-power-name"></strong><p id="win-power-desc"></p></div></div><button id="win-use" class="primary" hidden>Dùng quyền năng</button><button class="secondary win-close" data-close="win-dialog">Đóng kết quả</button></div>
+ <canvas id="confetti" aria-hidden="true"></canvas>
 </dialog>
-<script src="config.js"></script><script src="app.js?v=2"></script>
+<dialog id="action-dialog" class="win-dialog action-dialog" aria-labelledby="action-title">
+ <button class="close" data-close="action-dialog" aria-label="Đóng">×</button><div class="action-content"><span class="win-kicker">✦ &nbsp; QUYỀN NĂNG ĐẶC BIỆT &nbsp; ✦</span><h2 id="action-title"></h2><p id="action-desc"></p>
+ <form id="action-form"><label id="target-label" for="target-select" hidden>Chọn người chơi</label><select id="target-select" hidden></select><div id="target-preview" class="target-preview" hidden></div><p id="action-hint" class="form-hint" role="status"></p><button id="action-confirm" class="primary" type="submit">Kích hoạt quyền năng</button></form><button class="link-button" data-close="action-dialog">Hủy</button></div>
+</dialog>
+<dialog id="action-result" class="win-dialog" aria-labelledby="action-result-title">
+ <button class="close" data-close="action-result" aria-label="Đóng">×</button><div class="action-content"><span class="win-kicker">✦ &nbsp; MAGIC COMPLETE &nbsp; ✦</span><h2 id="action-result-title">Biến hóa thành công!</h2><div id="action-changes" class="action-changes"></div><button class="primary" data-close="action-result">Xong rồi!</button></div>
+</dialog>
+<div id="toast" class="toast" role="status" hidden><span id="toast-text"></span><button id="toast-view" type="button">Xem quà</button><button id="toast-close" aria-label="Đóng thông báo" type="button">×</button></div>
+<script src="config.js?v=3"></script><script src="app.js?v=3"></script>
 </body></html>
