@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#102e28">
 <title>Secret Gift — Quay quà Giáng sinh</title>
 <meta name="description" content="Một vòng quay, một món quà bất ngờ. Bốc quà Giáng sinh và xem danh sách trúng thưởng.">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <div class="snow" aria-hidden="true"></div>
@@ -18,7 +18,6 @@
   <div class="intro"><div class="eyebrow"><span>✦</span> 25 THÁNG 12 <span>✦</span></div><h1>Mở quà.<br> <em>Mở bất ngờ!</em></h1><p>Giáng sinh này, điều thú vị nằm ở món quà bạn không biết trước.</p></div>
   <div class="game-layout">
     <div class="game-panel">
-      <div class="game-top"><div class="stock"><span class="stock-dot"></span> <b id="remaining">20</b> món quà còn lại</div><div class="edition">SECRET GIFT / 2026</div></div>
       <div class="stage" id="stage">
         <span class="stage-star star1">✦</span><span class="stage-star star2">✧</span><span class="stage-star star3">✧</span><span class="stage-star star4">✦</span>
         <div class="photo-frame" id="photo-frame">
@@ -33,7 +32,6 @@
         <div class="form-row"><input id="player-name" name="player" maxlength="60" placeholder="Nhập tên của bạn..." autocomplete="off" required><button id="draw-button" class="primary" type="submit"><span>✦</span> Quay quà ngay</button></div>
         <div class="form-hint" id="hint" aria-live="polite">Mỗi người một lượt, mỗi món quà chỉ trúng một lần.</div>
       </form>
-      <div class="progress-stock"><div class="progress-track"><span id="stock-bar"></span></div><span id="stock-text">0/20 đã mở</span></div>
     </div>
     <aside class="winners-panel">
       <div class="winners-heading"><div><span class="mini-label">LIVE RESULTS</span><h2>Người trúng quà</h2></div><span class="count" id="winner-count">0</span></div>
@@ -44,10 +42,10 @@
   </div>
 </section>
 <section id="results" class="screen" hidden>
-  <div class="results-intro"><div class="eyebrow">✦ &nbsp; SECRET GIFT &nbsp; ✦</div><h1>Bảng <em>trúng quà.</em></h1><p>Tổng hợp người chơi và món quà đã mở.</p></div>
-  <div class="metrics"><div><span>Số người trúng</span><strong id="metric-winners">0</strong></div><div><span>Quà còn lại</span><strong id="metric-remaining">20</strong></div><div><span>Tổng số quà</span><strong>20</strong></div></div>
+  <div class="results-intro"><div class="eyebrow">✦ &nbsp; SECRET GIFT &nbsp; ✦</div><h1>Bảng <em>trúng quà.</em></h1><p>Chọn một người trúng để xem lại màn chúc mừng.</p></div>
+  <div class="metrics"><div><span>Số người trúng</span><strong id="metric-winners">0</strong></div></div>
   <div class="table-panel"><div class="table-head"><h2>Danh sách trúng thưởng</h2><div class="table-tools"><input id="search" placeholder="Tìm tên hoặc món quà..." aria-label="Tìm kết quả"><button id="export" class="secondary">Tải CSV</button></div></div>
-  <div class="table-wrap"><table><thead><tr><th>STT</th><th>Người trúng</th><th>Món quà</th><th>Thời gian</th></tr></thead><tbody id="result-rows"></tbody></table></div><p class="empty-table" id="empty-table" hidden>Chưa có kết quả phù hợp.</p></div>
+  <div class="table-wrap"><table><thead><tr><th>STT</th><th>Người trúng</th><th>Món quà</th><th>Thời gian</th><th><span class="sr-only">Xem kết quả</span></th></tr></thead><tbody id="result-rows"></tbody></table></div><p class="empty-table" id="empty-table" hidden>Chưa có kết quả phù hợp.</p></div>
   <a href="#play" class="back-link">Về trang quay quà</a>
 </section>
 </main>
@@ -57,5 +55,5 @@
   <div class="win-content"><span class="win-kicker">✦ &nbsp; YOU GOT A GIFT! &nbsp; ✦</span><h2 id="win-title">Chúc mừng!</h2><p><strong id="winner-name"></strong> đã nhận được</p><div class="prize-frame"><div id="win-image" class="gift-image"></div></div><h3 id="winner-prize"></h3><p class="win-note">Một món quà nhỏ, một niềm vui lớn.</p><button class="primary" id="next-player">Tiếp tục quay</button></div>
 <canvas id="confetti" aria-hidden="true"></canvas>
 </dialog>
-<script src="config.js"></script><script src="app.js"></script>
+<script src="config.js"></script><script src="app.js?v=2"></script>
 </body></html>

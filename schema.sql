@@ -2,7 +2,7 @@
 create table public.secret_gift_2026_winners (
   request_id uuid primary key,
   player_name text not null check (char_length(player_name) between 1 and 60),
-  prize_id smallint not null unique check (prize_id between 1 and 20),
+  prize_id smallint not null unique check (prize_id between 1 and 30),
   created_at timestamptz not null default now()
 );
 create unique index secret_gift_2026_one_name
@@ -31,7 +31,7 @@ begin
     raise exception 'ALREADY_PLAYED' using errcode = '23505';
   end if;
   select gift into new.prize_id
-  from generate_series(1,20) gift
+  from generate_series(1,30) gift
   where not exists (select 1 from public.secret_gift_2026_winners w where w.prize_id = gift)
   order by random() limit 1;
   if new.prize_id is null then
